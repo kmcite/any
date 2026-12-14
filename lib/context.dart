@@ -1,16 +1,19 @@
 part of 'any.dart';
 
-/// Access to the nearest [AnyScope] from a [BuildContext].
+/// View access to the nearest [AnyScope] (Elm **view** reads model here).
 extension AnyScopeBuildContext on BuildContext {
-  /// Reads and subscribes to state [S]; the widget rebuilds when [S] changes.
-  S of<S>() => _AnyProvider.of<S>(this);
+  /// Subscribes to model slice [S]; rebuilds when [S] changes.
+  S watch<S>() => _AnyProvider.watch<S>(this);
 
-  /// Reads state [S] once without subscribing to later updates.
+  /// Reads [S] once without subscribing.
   S read<S>() => _AnyProvider.read<S>(this);
 
-  /// Like [of], but returns `null` when no [AnyScope] ancestor exists.
-  S? maybeOf<S>() => _AnyProvider.maybeOf<S>(this);
+  /// Like [watch], but returns `null` when no [AnyScope] ancestor exists.
+  S? maybeWatch<S>() => _AnyProvider.maybeWatch<S>(this);
 
-  /// Runs a [Command] on the nearest scope.
-  Future<void> call(Command command) => _AnyProvider.call(this, command);
+  /// Delivers a [Msg] to the scope (Elm: same as **update** after routing).
+  Future<void> dispatch(Msg msg) => _AnyProvider.dispatch(this, msg);
+
+  /// Alias for [dispatch] — Elm-style naming.
+  Future<void> send(Msg msg) => dispatch(msg);
 }

@@ -1,5 +1,5 @@
 import 'package:any/any.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fixtures.dart';
@@ -9,12 +9,12 @@ void main() {
     testWidgets('exposes initial state to dependents', (tester) async {
       await tester.pumpWidget(
         scopeApp(
-          states: (_) => [const CounterState(5), const LabelState('hi')],
+          init: (_) => [const CounterState(5), const LabelState('hi')],
           child: Builder(
             builder: (context) => Column(
               children: [
-                Text('counter:${context.of<CounterState>().value}'),
-                Text('label:${context.of<LabelState>().value}'),
+                Text('counter:${context.watch<CounterState>().value}'),
+                Text('label:${context.watch<LabelState>().value}'),
               ],
             ),
           ),
@@ -32,32 +32,32 @@ void main() {
 
       await tester.pumpWidget(
         scopeApp(
-          states: (_) => [const CounterState(0), const LabelState()],
+          init: (_) => [const CounterState(0), const LabelState()],
           child: Column(
             children: [
               Builder(
                 builder: (context) {
                   builds.counter++;
-                  return Text('counter:${context.of<CounterState>().value}');
+                  return Text('counter:${context.watch<CounterState>().value}');
                 },
               ),
               Builder(
                 builder: (context) {
                   builds.label++;
-                  return Text('label:${context.of<LabelState>().value}');
+                  return Text('label:${context.watch<LabelState>().value}');
                 },
               ),
               Builder(
                 builder: (context) => ElevatedButton(
                   key: const ValueKey('increment'),
-                  onPressed: () => context.call(const IncrementCounter()),
+                  onPressed: () => context.dispatch(const IncrementCounter()),
                   child: const Text('Increment'),
                 ),
               ),
               Builder(
                 builder: (context) => ElevatedButton(
                   key: const ValueKey('label'),
-                  onPressed: () => context.call(const ChangeLabel()),
+                  onPressed: () => context.dispatch(const ChangeLabel()),
                   child: const Text('Label'),
                 ),
               ),
@@ -88,7 +88,7 @@ void main() {
 
       await tester.pumpWidget(
         AnyScope(
-          states: (_) {
+          init: (_) {
             builderCalls++;
             return [const CounterState(0)];
           },
@@ -96,7 +96,7 @@ void main() {
             builder: (buildContext) {
               context = buildContext;
               return Text(
-                '${context.of<CounterState>().value}',
+                '${context.watch<CounterState>().value}',
                 textDirection: TextDirection.ltr,
               );
             },
@@ -105,7 +105,7 @@ void main() {
       );
 
       expect(builderCalls, 1);
-      await context.call(const IncrementCounter());
+      await context.dispatch(const IncrementCounter());
       await tester.pumpAndSettle();
       expect(find.text('1'), findsOneWidget);
       expect(builderCalls, 1);
@@ -117,10 +117,10 @@ void main() {
       await tester.pumpWidget(
         AnyScope(
           key: const ValueKey('a'),
-          states: (_) => [const CounterState(1)],
+          init: (_) => [const CounterState(1)],
           child: Builder(
             builder: (context) => Text(
-              '${context.of<CounterState>().value}',
+              '${context.watch<CounterState>().value}',
               textDirection: TextDirection.ltr,
             ),
           ),
@@ -131,10 +131,10 @@ void main() {
       await tester.pumpWidget(
         AnyScope(
           key: const ValueKey('b'),
-          states: (_) => [const CounterState(9)],
+          init: (_) => [const CounterState(9)],
           child: Builder(
             builder: (context) => Text(
-              '${context.of<CounterState>().value}',
+              '${context.watch<CounterState>().value}',
               textDirection: TextDirection.ltr,
             ),
           ),

@@ -1,17 +1,17 @@
 import 'package:any/any.dart';
+import 'package:example/model/application_state.dart';
 import 'package:example/models/task.dart';
 import 'package:example/repositories/tasks.dart';
-import 'package:example/states/application_state.dart';
 
-class DeleteTask extends Command {
-  const DeleteTask(this.task);
+class OnDeleteTask extends Msg {
+  const OnDeleteTask(this.task);
 
   final Task task;
 
   @override
-  void call(Ref ref) {
-    ref.get<TasksRepository>().remove(task);
-    ref.call<ApplicationState>(
+  void update(ModelRef f) {
+    f.getRepository<TasksRepository>().remove(task);
+    f.update<ApplicationState>(
       (state) => state.copyWith(
         tasks: state.tasks.where((item) => item.id != task.id).toList(),
       ),

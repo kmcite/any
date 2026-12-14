@@ -6,7 +6,7 @@ import 'support/fixtures.dart';
 
 void main() {
   group('Scope runtime', () {
-    testWidgets('states builder runs once and can read InitRef repos', (
+    testWidgets('states builder runs once and can read Init repos', (
       tester,
     ) async {
       var builderCalls = 0;
@@ -15,13 +15,17 @@ void main() {
       await tester.pumpWidget(
         AnyScope(
           repositories: [Binding(repository)],
-          states: (initRef) {
+          init: (f) {
             builderCalls++;
-            return [CounterState(initRef.get<CounterRepository>().initialCount)];
+            return [
+              CounterState(
+                f.getRepository<CounterRepository>().initialCount,
+              ),
+            ];
           },
           child: Builder(
             builder: (context) => Text(
-              'counter:${context.of<CounterState>().value}',
+              'counter:${context.watch<CounterState>().value}',
               textDirection: TextDirection.ltr,
             ),
           ),
@@ -46,7 +50,7 @@ void main() {
               return const CounterRepository(3);
             }),
           ],
-          states: (_) => [const CounterState(0)],
+          init: (_) => [const CounterState(0)],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
@@ -57,18 +61,18 @@ void main() {
       );
 
       expect(creations, 0);
-      await context.call(const AddRepositoryValue());
+      await context.dispatch(const AddRepositoryValue());
       expect(creations, 1);
-      await context.call(const AddRepositoryValue());
+      await context.dispatch(const AddRepositoryValue());
       expect(creations, 1);
       await tester.pump();
-      expect(context.of<CounterState>().value, 6);
+      expect(context.watch<CounterState>().value, 6);
     });
 
     testWidgets('rejects duplicate state types', (tester) async {
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [0, 1],
+          init: (_) => [0, 1],
           child: const SizedBox(),
         ),
       );
@@ -79,7 +83,7 @@ void main() {
     testWidgets('rejects duplicate repository types', (tester) async {
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [0],
+          init: (_) => [0],
           repositories: [
             Binding(const CounterRepository(1)),
             Binding(const CounterRepository(2)),
@@ -97,7 +101,7 @@ void main() {
       late BuildContext context;
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(0)],
+          init: (_) => [const CounterState(0)],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
@@ -107,7 +111,7 @@ void main() {
         ),
       );
 
-      expect(() => context.of<LabelState>(), throwsA(isA<StateError>()));
+      expect(() => context.watch<LabelState>(), throwsA(isA<StateError>()));
     });
 
     testWidgets('replacement and same-instance commits both notify', (
@@ -118,13 +122,13 @@ void main() {
 
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(0), MutableFlag()],
+          init: (_) => [const CounterState(0), MutableFlag()],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
               builds.counter++;
-              final counter = context.of<CounterState>().value;
-              final dark = context.of<MutableFlag>().isDark;
+              final counter = context.watch<CounterState>().value;
+              final dark = context.watch<MutableFlag>().isDark;
               return Text(
                 'counter:$counter dark:$dark',
                 textDirection: TextDirection.ltr,
@@ -137,16 +141,16 @@ void main() {
       expect(builds.counter, 1);
       expect(find.text('counter:0 dark:false'), findsOneWidget);
 
-      await context.call(const KeepCounter());
+      await context.dispatch(const KeepCounter());
       await tester.pumpAndSettle();
       expect(builds.counter, 2);
 
-      await context.call(const ToggleMutableFlag());
+      await context.dispatch(const ToggleMutableFlag());
       await tester.pumpAndSettle();
       expect(find.text('counter:0 dark:true'), findsOneWidget);
       expect(builds.counter, 3);
 
-      await context.call(const IncrementCounter());
+      await context.dispatch(const IncrementCounter());
       await tester.pumpAndSettle();
       expect(find.text('counter:1 dark:true'), findsOneWidget);
       expect(builds.counter, 4);
@@ -160,13 +164,13 @@ void main() {
 
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(0), const LabelState()],
+          init: (_) => [const CounterState(0), const LabelState()],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
               builds++;
-              final counter = context.of<CounterState>().value;
-              final label = context.of<LabelState>().value;
+              final counter = context.watch<CounterState>().value;
+              final label = context.watch<LabelState>().value;
               return Text(
                 '$counter:$label',
                 textDirection: TextDirection.ltr,
@@ -178,7 +182,7 @@ void main() {
 
       expect(builds, 1);
 
-      await context.call(const ChangeBoth());
+      await context.dispatch(const ChangeBoth());
       await tester.pumpAndSettle();
 
       expect(find.text('1:changed'), findsOneWidget);
@@ -193,13 +197,13 @@ void main() {
 
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(0)],
+          init: (_) => [const CounterState(0)],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
               builds++;
               return Text(
-                '${context.of<CounterState>().value}',
+                '${context.watch<CounterState>().value}',
                 textDirection: TextDirection.ltr,
               );
             },
@@ -209,7 +213,7 @@ void main() {
 
       expect(builds, 1);
 
-      final pending = context.call(const IncrementCounter());
+      final pending = context.dispatch(const IncrementCounter());
       await tester.pumpWidget(const SizedBox());
       await pending;
       await tester.pumpAndSettle();

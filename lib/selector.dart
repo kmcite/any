@@ -21,7 +21,7 @@ class _AnySelectorState<S, R> extends State<AnySelector<S, R>> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = widget.selector(context.of<S>());
+    final selected = widget.selector(context.watch<S>());
     if (_cachedValue == selected && _cachedChild != null) {
       return _cachedChild!;
     }

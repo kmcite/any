@@ -1,10 +1,27 @@
-# Example — tasks demo
+# Example — Elm layout
 
-A small Flutter app showing **any** with theme toggle, form state, repository
-CRUD, and selective rebuilds.
+Runnable tasks demo (`flutter run` from this directory).
 
-**Package docs:** [../README.md](../README.md) ·
-[../doc/USAGE.md](../doc/USAGE.md)
+## Folders
+
+| Path | Elm role |
+|------|----------|
+| `lib/main.dart` | `runApp(AnyScope(…))` |
+| `lib/app/init.dart` | **init** — seed model from repos |
+| `lib/app/subscriptions.dart` | **subscriptions** |
+| `lib/model/` | Model slices (`ApplicationState`, …) |
+| `lib/msg/` | **Msg** types (`OnPutTask`, `OnThemeTick`, …) |
+| `lib/view/` | **view** widgets |
+| `lib/repositories/` | Capabilities (not watched directly) |
+
+## Msgs (sample)
+
+| Msg | Effect |
+|-----|--------|
+| `OnToggleDark` | `f.update<ThemePreference>` (in-place) |
+| `OnCount` | `f.update<int>` via `TasksRepository` |
+| `OnThemeTick` | Subscription: cycles `ThemeMode` |
+| `OnPutTask` / `OnDeleteTask` / `OnTaskInput` | Task list CRUD |
 
 ## Run
 
@@ -13,50 +30,4 @@ flutter pub get
 flutter run
 ```
 
-From the repo root:
-
-```sh
-flutter run -C example
-```
-
-## What it demonstrates
-
-| Feature | Where |
-|---------|--------|
-| `AnyScope` setup | `lib/main.dart` |
-| Mutable state (`ThemePreference`) | `ToggleDarkCommand` |
-| Immutable `copyWith` state | `ApplicationState`, task commands |
-| Repository `Binding` | `TasksRepository` |
-| `AnySelector` on `int` | `features/tasks_list.dart` |
-| `context.read` vs `context.of` | widgets vs commands |
-
-## Layout
-
-```
-lib/
-  main.dart
-  commands/
-    count.dart          # CountCommand, ToggleDarkCommand
-    put_task.dart
-    delete_task.dart
-    task_input_update.dart
-  states/
-  repositories/
-  models/
-  features/
-```
-
-Imports:
-
-- Library — `package:any/any.dart`
-- Example — `package:example/...`
-
-## Commands (quick reference)
-
-| Command | Effect |
-|---------|--------|
-| `ToggleDarkCommand` | Flips `ThemePreference.dark` |
-| `CountCommand` | Increments scoped `int` via repository |
-| `TaskInputUpdate` | Updates draft title/description |
-| `PutTask` | Persists task, clears form |
-| `DeleteTask(task)` | Removes task from repo + state |
+Debug: DevTools filter **`any.scope`** for init tree, subscription labels, `[subscription:…]` dispatches.

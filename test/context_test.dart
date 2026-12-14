@@ -6,7 +6,7 @@ import 'support/fixtures.dart';
 
 void main() {
   group('AnyScopeBuildContext', () {
-    testWidgets('of subscribes and rebuilds when that state changes', (
+    testWidgets('watch subscribes and rebuilds when that state changes', (
       tester,
     ) async {
       var builds = 0;
@@ -14,13 +14,13 @@ void main() {
 
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(0), const LabelState()],
+          init: (_) => [const CounterState(0), const LabelState()],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
               builds++;
               return Text(
-                '${context.of<CounterState>().value}',
+                '${context.watch<CounterState>().value}',
                 textDirection: TextDirection.ltr,
               );
             },
@@ -29,11 +29,11 @@ void main() {
       );
 
       expect(builds, 1);
-      await context.call(const IncrementCounter());
+      await context.dispatch(const IncrementCounter());
       await tester.pumpAndSettle();
       expect(builds, 2);
 
-      await context.call(const ChangeLabel());
+      await context.dispatch(const ChangeLabel());
       await tester.pumpAndSettle();
       expect(builds, 2);
     });
@@ -44,7 +44,7 @@ void main() {
 
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(0)],
+          init: (_) => [const CounterState(0)],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
@@ -59,24 +59,24 @@ void main() {
       expect(builds, 1);
       expect(find.text('0'), findsOneWidget);
 
-      await context.call(const IncrementCounter());
+      await context.dispatch(const IncrementCounter());
       await tester.pumpAndSettle();
       expect(builds, 1);
       expect(find.text('0'), findsOneWidget);
       expect(context.read<CounterState>().value, 1);
     });
 
-    testWidgets('maybeOf returns value inside scope and null outside', (
+    testWidgets('maybeWatch returns value inside scope and null outside', (
       tester,
     ) async {
       CounterState? inside;
 
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(7)],
+          init: (_) => [const CounterState(7)],
           child: Builder(
             builder: (context) {
-              inside = context.maybeOf<CounterState>();
+              inside = context.maybeWatch<CounterState>();
               return const SizedBox();
             },
           ),
@@ -93,10 +93,12 @@ void main() {
           },
         ),
       );
-      expect(outside.maybeOf<CounterState>(), isNull);
+      expect(outside.maybeWatch<CounterState>(), isNull);
     });
 
-    testWidgets('of, read, and call throw outside AnyScope', (tester) async {
+    testWidgets('watch, read, and dispatch throw outside AnyScope', (
+      tester,
+    ) async {
       late BuildContext outside;
       await tester.pumpWidget(
         Builder(
@@ -107,26 +109,26 @@ void main() {
         ),
       );
 
-      expect(() => outside.of<CounterState>(), throwsA(isA<FlutterError>()));
+      expect(() => outside.watch<CounterState>(), throwsA(isA<FlutterError>()));
       expect(() => outside.read<CounterState>(), throwsA(isA<FlutterError>()));
       expect(
-        () => outside.call(const IncrementCounter()),
+        () => outside.dispatch(const IncrementCounter()),
         throwsA(isA<FlutterError>()),
       );
     });
 
-    testWidgets('call dispatches commands on the nearest scope', (
+    testWidgets('dispatch runs commands on the nearest scope', (
       tester,
     ) async {
       late BuildContext context;
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(2)],
+          init: (_) => [const CounterState(2)],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
               return Text(
-                '${context.of<CounterState>().value}',
+                '${context.watch<CounterState>().value}',
                 textDirection: TextDirection.ltr,
               );
             },
@@ -134,7 +136,7 @@ void main() {
         ),
       );
 
-      await context.call(const IncrementCounter(3));
+      await context.dispatch(const IncrementCounter(3));
       await tester.pumpAndSettle();
       expect(find.text('5'), findsOneWidget);
     });

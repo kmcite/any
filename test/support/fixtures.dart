@@ -1,5 +1,5 @@
 import 'package:any/any.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class CounterRepository {
@@ -33,107 +33,107 @@ class BuildCounts {
   int label = 0;
 }
 
-class IncrementCounter extends Command {
+class IncrementCounter extends Msg {
   const IncrementCounter([this.by = 1]);
 
   final int by;
 
   @override
-  void call(Ref ref) {
-    ref.call<CounterState>(
+  void update(ModelRef f) {
+    f.update<CounterState>(
       (state) => state.copyWith(value: state.value + by),
     );
   }
 }
 
-class KeepCounter extends Command {
+class KeepCounter extends Msg {
   const KeepCounter();
 
   @override
-  void call(Ref ref) {
-    final state = ref.of<CounterState>();
-    ref.call<CounterState>((_) => state);
+  void update(ModelRef f) {
+    final state = f.read<CounterState>();
+    f.update<CounterState>((_) => state);
   }
 }
 
-class ChangeLabel extends Command {
+class ChangeLabel extends Msg {
   const ChangeLabel([this.value = 'changed']);
 
   final String value;
 
   @override
-  void call(Ref ref) {
-    ref.call<LabelState>((_) => LabelState(value));
+  void update(ModelRef f) {
+    f.update<LabelState>((_) => LabelState(value));
   }
 }
 
-class ChangeBoth extends Command {
+class ChangeBoth extends Msg {
   const ChangeBoth();
 
   @override
-  Future<void> call(Ref ref) async {
+  Future<void> update(ModelRef f) async {
     await Future<void>.value();
-    ref.call<CounterState>(
+    f.update<CounterState>(
       (state) => state.copyWith(value: state.value + 1),
     );
-    ref.call<LabelState>((_) => const LabelState('changed'));
+    f.update<LabelState>((_) => const LabelState('changed'));
   }
 }
 
-class ToggleMutableFlag extends Command {
+class ToggleMutableFlag extends Msg {
   const ToggleMutableFlag();
 
   @override
-  void call(Ref ref) {
-    ref.call<MutableFlag>((flag) => flag..isDark = !flag.isDark);
+  void update(ModelRef f) {
+    f.update<MutableFlag>((flag) => flag..isDark = !flag.isDark);
   }
 }
 
-class AsyncIncrementCounter extends Command {
+class AsyncIncrementCounter extends Msg {
   const AsyncIncrementCounter();
 
   @override
-  Future<void> call(Ref ref) async {
+  Future<void> update(ModelRef f) async {
     await Future<void>.value();
-    ref.call<CounterState>(
+    f.update<CounterState>(
       (state) => state.copyWith(value: state.value + 1),
     );
   }
 }
 
-class ThrowCommand extends Command {
-  const ThrowCommand();
+class ThrowMsg extends Msg {
+  const ThrowMsg();
 
   @override
-  void call(Ref ref) => throw ArgumentError('command failed');
+  void update(ModelRef f) => throw ArgumentError('msg failed');
 }
 
-class ReadMissingState extends Command {
+class ReadMissingState extends Msg {
   const ReadMissingState();
 
   @override
-  void call(Ref ref) {
-    ref.of<double>();
+  void update(ModelRef f) {
+    f.read<double>();
   }
 }
 
-class ReadMissingRepository extends Command {
+class ReadMissingRepository extends Msg {
   const ReadMissingRepository();
 
   @override
-  void call(Ref ref) {
-    ref.get<CounterRepository>();
+  void update(ModelRef f) {
+    f.getRepository<CounterRepository>();
   }
 }
 
-class AddRepositoryValue extends Command {
+class AddRepositoryValue extends Msg {
   const AddRepositoryValue();
 
   @override
-  void call(Ref ref) {
-    final first = ref.get<CounterRepository>();
-    final second = ref.get<CounterRepository>();
-    ref.call<CounterState>(
+  void update(ModelRef f) {
+    final first = f.getRepository<CounterRepository>();
+    final second = f.getRepository<CounterRepository>();
+    f.update<CounterState>(
       (state) => CounterState(
         state.value + first.initialCount + (identical(first, second) ? 0 : 1),
       ),
@@ -141,12 +141,12 @@ class AddRepositoryValue extends Command {
   }
 }
 
-class UpdateUnregisteredState extends Command {
+class UpdateUnregisteredState extends Msg {
   const UpdateUnregisteredState();
 
   @override
-  void call(Ref ref) {
-    ref.call<double>((value) => value + 1);
+  void update(ModelRef f) {
+    f.update<double>((value) => value + 1);
   }
 }
 
@@ -155,14 +155,20 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+List<Subscription> _noSubscriptions(Init f) => const [];
+
 Widget scopeApp({
-  required StatesBuilder states,
+  required InitBuilder init,
   List<RepositoryBinding> repositories = const [],
+  List<Msg> bootstrap = const [],
+  SubscriptionsBuilder subscriptions = _noSubscriptions,
   required Widget child,
 }) {
   return AnyScope(
     repositories: repositories,
-    states: states,
+    init: init,
+    bootstrap: bootstrap,
+    subscriptions: subscriptions,
     child: MaterialApp(home: Scaffold(body: child)),
   );
 }

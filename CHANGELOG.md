@@ -7,6 +7,50 @@ and this project loosely follows [Semantic Versioning](https://semver.org/spec/v
 
 ## [Unreleased]
 
+### Changed (Elm-shaped API — **breaking**)
+
+- **`Command` → `Msg`**; **`void call(Ref f)` → `void update(ModelRef f)`**.
+- **`Ref` → `ModelRef`**; **`InitRef` → `Init`**; **`StatesBuilder` → `InitBuilder`**.
+- **`AnyScope.states` → `init`** — Elm **init** builder for the model.
+- **`Command.function` → `Msg.function`**; **`CommandFn` → `MsgFn`**.
+- **`AnyCommandEffect` → `AnyMsgEffect`** (`msg` parameter, not `command`).
+- **`Subscription.commands` → `Subscription.msgs`**; default debug label `msgs`.
+- **`context.send`** — alias for **`dispatch`** (Elm naming).
+- Example app layout: **`app/`** (init, subscriptions), **`model/`**, **`msg/`**, **`view/`**.
+
+### Changed (earlier unreleased)
+
+- **`Subscription.listen` / `.msgs`** take lazy **`StreamProvider<T>`** (`() => stream`).
+- **`BuildContext.of` → `watch`**, **`maybeOf` → `maybeWatch`** on
+  `AnyScopeBuildContext`.
+- **`Ref`** (command handle): `of` → **`read`**, `get` → **`getRepository`**,
+  state `call` → **`update`**. `Command.call` takes **`Ref f`**.
+- **`InitRef.get` → `getRepository`** in the `states` builder.
+- **Scope runtime** (`_Scope`): `getState` → **`read`**, `updateState` → **`update`**,
+  `call(command)` → **`dispatch(command)`**. **`BuildContext.call` → `dispatch`**.
+  Snapshot **`versionOf` → `stateVersion`** (per-state version counter).
+
+### Documentation
+
+- **`README.md`**, **`doc/USAGE.md`**, **`example/README.md`** — unified API tables,
+  `f` convention, lifecycle dispatch, migration from 2.0.0.
+
+### Added
+
+- **`material_ui`** dependency on **example** and package **dev_dependencies** — replaces deprecated `package:flutter/material.dart` (Flutter 3.47+).
+
+### Added (earlier unreleased)
+
+- **`Msg.function`** — ad-hoc msgs without a subclass (`MsgFn`).
+- **`AnyScope.bootstrap`** — run commands when the scope is created.
+- **`AnyRunOnce`** — dispatch a command once after mount (post-frame).
+- **`AnyCommandEffect`** — like `AnyRunOnce`, re-runs when the command instance
+  changes.
+- **`Subscription`** + **`AnyScope.subscriptions`** — list of streams mapped to
+  **`Command`**; scope listens and **`dispatch`**es; cancel on dispose.
+- **Debug logs** tag dispatch channel: `[ui]`, `[bootstrap]`,
+  `[subscription:<debugLabel>]`; subscription tree on scope start.
+
 ## [2.0.0] — 2026-11-17
 
 ### Added
@@ -20,7 +64,7 @@ and this project loosely follows [Semantic Versioning](https://semver.org/spec/v
 
 - **`CommandContext` → `Ref`** — handle passed to `Command.call` (`of`, `get`,
   `call` for state commits). Widget APIs still use `BuildContext`.
-- **`InitContext` → `InitRef`** — repository lookup in `states: (initRef) => …`.
+- **`InitContext` → `InitRef`** — repository lookup in `states: (f) => …`.
 - **Implementation layout** — `lib/utils/any.dart` replaced by `part` files
   (`binding`, `command`, `scope`, `any_scope`, `selector`, `context`,
   `logging`).

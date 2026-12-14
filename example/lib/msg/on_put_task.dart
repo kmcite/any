@@ -1,14 +1,14 @@
 import 'package:any/any.dart';
+import 'package:example/model/application_state.dart';
 import 'package:example/models/task.dart';
 import 'package:example/repositories/tasks.dart';
-import 'package:example/states/application_state.dart';
 
-class PutTask extends Command {
-  const PutTask();
+class OnPutTask extends Msg {
+  const OnPutTask();
 
   @override
-  Future<void> call(Ref ref) async {
-    final draft = ref.of<ApplicationState>();
+  Future<void> update(ModelRef f) async {
+    final draft = f.read<ApplicationState>();
     final title = draft.title.trim();
     if (title.isEmpty) return;
 
@@ -18,8 +18,8 @@ class PutTask extends Command {
       description: draft.description.trim(),
     );
 
-    await ref.get<TasksRepository>().put(task);
-    ref.call<ApplicationState>(
+    await f.getRepository<TasksRepository>().put(task);
+    f.update<ApplicationState>(
       (state) => state.copyWith(
         title: '',
         description: '',

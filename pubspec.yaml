@@ -1,5 +1,5 @@
 name: any
-description: Lean command-based Flutter state management — AnyScope, Ref, Command, selective rebuilds.
+description: Elm-shaped Flutter state — AnyScope, Msg, ModelRef, init, subscriptions, selective rebuilds.
 publish_to: 'none'
 version: 2.0.0+1
 
@@ -14,3 +14,4 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  material_ui: ^1.11.1

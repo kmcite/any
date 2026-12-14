@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fixtures.dart';
 
 void main() {
-  group('Command / Ref', () {
+  group('Msg / ModelRef', () {
     testWidgets('sync command reads state and repositories then commits', (
       tester,
     ) async {
@@ -13,8 +13,10 @@ void main() {
       await tester.pumpWidget(
         AnyScope(
           repositories: [Binding(const CounterRepository(4))],
-          states: (initRef) => [
-            CounterState(initRef.get<CounterRepository>().initialCount),
+          init: (f) => [
+            CounterState(
+              f.getRepository<CounterRepository>().initialCount,
+            ),
           ],
           child: Builder(
             builder: (buildContext) {
@@ -25,12 +27,12 @@ void main() {
         ),
       );
 
-      expect(context.of<CounterState>().value, 4);
+      expect(context.watch<CounterState>().value, 4);
 
-      await context.call(const AddRepositoryValue());
+      await context.dispatch(const AddRepositoryValue());
       await tester.pump();
 
-      expect(context.of<CounterState>().value, 8);
+      expect(context.watch<CounterState>().value, 8);
     });
 
     testWidgets('async commands complete before callers continue', (
@@ -39,12 +41,12 @@ void main() {
       late BuildContext context;
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(0)],
+          init: (_) => [const CounterState(0)],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
               return Text(
-                'counter:${context.of<CounterState>().value}',
+                'counter:${context.watch<CounterState>().value}',
                 textDirection: TextDirection.ltr,
               );
             },
@@ -54,7 +56,7 @@ void main() {
 
       expect(find.text('counter:0'), findsOneWidget);
 
-      final future = context.call(const AsyncIncrementCounter());
+      final future = context.dispatch(const AsyncIncrementCounter());
       expect(find.text('counter:0'), findsOneWidget);
 
       await future;
@@ -68,7 +70,7 @@ void main() {
       late BuildContext context;
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(0), const LabelState('safe')],
+          init: (_) => [const CounterState(0), const LabelState('safe')],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
@@ -79,12 +81,12 @@ void main() {
       );
 
       await expectLater(
-        context.call(const ThrowCommand()),
+        context.dispatch(const ThrowMsg()),
         throwsA(isA<ArgumentError>()),
       );
       await tester.pump();
-      expect(context.of<CounterState>().value, 0);
-      expect(context.of<LabelState>().value, 'safe');
+      expect(context.watch<CounterState>().value, 0);
+      expect(context.watch<LabelState>().value, 'safe');
     });
 
     testWidgets('missing state and repository lookups throw StateError', (
@@ -93,7 +95,7 @@ void main() {
       late BuildContext context;
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(0)],
+          init: (_) => [const CounterState(0)],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
@@ -104,31 +106,31 @@ void main() {
       );
 
       await expectLater(
-        context.call(const ReadMissingState()),
+        context.dispatch(const ReadMissingState()),
         throwsA(isA<StateError>()),
       );
       await expectLater(
-        context.call(const ReadMissingRepository()),
+        context.dispatch(const ReadMissingRepository()),
         throwsA(isA<StateError>()),
       );
       await expectLater(
-        context.call(const UpdateUnregisteredState()),
+        context.dispatch(const UpdateUnregisteredState()),
         throwsA(isA<StateError>()),
       );
     });
 
-    testWidgets('Ref.call works via the call tear-off syntax', (
+    testWidgets('Ref.update works via the update tear-off syntax', (
       tester,
     ) async {
       late BuildContext context;
       await tester.pumpWidget(
         AnyScope(
-          states: (_) => [const CounterState(1)],
+          init: (_) => [const CounterState(1)],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
               return Text(
-                'counter:${context.of<CounterState>().value}',
+                'counter:${context.watch<CounterState>().value}',
                 textDirection: TextDirection.ltr,
               );
             },
@@ -136,7 +138,7 @@ void main() {
         ),
       );
 
-      await context.call(const _CallTearOffIncrement());
+      await context.dispatch(const _CallTearOffIncrement());
       await tester.pumpAndSettle();
       expect(find.text('counter:2'), findsOneWidget);
     });
@@ -144,11 +146,13 @@ void main() {
   });
 }
 
-class _CallTearOffIncrement extends Command {
+class _CallTearOffIncrement extends Msg {
   const _CallTearOffIncrement();
 
   @override
-  void call(Ref ref) {
-    ref.call<CounterState>((state) => state.copyWith(value: state.value + 1));
+  void update(ModelRef f) {
+    f.update<CounterState>(
+      (state) => state.copyWith(value: state.value + 1),
+    );
   }
 }

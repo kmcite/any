@@ -4,13 +4,19 @@ part of 'any.dart';
 class AnyScope extends StatefulWidget {
   const AnyScope({
     super.key,
-    required this.states,
+    required this.init,
     required this.child,
     this.repositories = const [],
+    this.bootstrap = const [],
+    this.subscriptions = _emptySubscriptions,
   });
 
-  final StatesBuilder states;
+  /// Elm **init** — initial model objects (one per `runtimeType`).
+  final InitBuilder init;
   final List<RepositoryBinding> repositories;
+  /// One-shot msgs at scope creation (before subscriptions attach).
+  final List<Msg> bootstrap;
+  final SubscriptionsBuilder subscriptions;
   final Widget child;
 
   @override
@@ -19,18 +25,43 @@ class AnyScope extends StatefulWidget {
 
 class _AnyScopeState extends State<AnyScope> {
   late final _Scope _scope;
+  final List<StreamSubscription<dynamic>> _streamSubscriptions = [];
 
   @override
   void initState() {
     super.initState();
     _scope = _Scope(
-      states: widget.states,
+      init: widget.init,
       repositories: widget.repositories,
     );
+    for (final msg in widget.bootstrap) {
+      unawaited(
+        _scope.dispatch(msg, channel: _DispatchChannel.bootstrap),
+      );
+    }
+    final initRef = _Init(_scope);
+    final sources = widget.subscriptions(initRef);
+    if (sources.isNotEmpty) {
+      _log(_subscriptionTreeEntries(sources).join('\n'));
+    }
+    for (final source in sources) {
+      _streamSubscriptions.add(
+        source.bind(
+          (msg) => _scope.dispatch(
+            msg,
+            channel: _DispatchChannel.subscription,
+            channelDetail: source.debugLabel,
+          ),
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
+    for (final subscription in _streamSubscriptions) {
+      unawaited(subscription.cancel());
+    }
     _scope.dispose();
     super.dispose();
   }
@@ -104,7 +135,7 @@ class _AnyProvider extends InheritedModel<Object> {
   final _Scope scope;
   final _ScopeSnapshot snapshot;
 
-  static S of<S>(BuildContext context) {
+  static S watch<S>(BuildContext context) {
     final provider = InheritedModel.inheritFrom<_AnyProvider>(
       context,
       aspect: _StateAspect<S>(),
@@ -115,7 +146,7 @@ class _AnyProvider extends InheritedModel<Object> {
     return provider.snapshot.read<S>();
   }
 
-  static S? maybeOf<S>(BuildContext context) {
+  static S? maybeWatch<S>(BuildContext context) {
     final provider = InheritedModel.inheritFrom<_AnyProvider>(
       context,
       aspect: _StateAspect<S>(),
@@ -131,8 +162,8 @@ class _AnyProvider extends InheritedModel<Object> {
     return provider.snapshot.read<S>();
   }
 
-  static Future<void> call(BuildContext context, Command command) =>
-      _provider(context).scope.call(command);
+  static Future<void> dispatch(BuildContext context, Msg msg) =>
+      _provider(context).scope.dispatch(msg);
 
   static _AnyProvider _provider(BuildContext context) {
     final provider = context.getInheritedWidgetOfExactType<_AnyProvider>();
@@ -164,7 +195,7 @@ class _StateAspect<S> implements _StateDependency {
 
   @override
   bool changed(_ScopeSnapshot oldSnapshot, _ScopeSnapshot newSnapshot) =>
-      oldSnapshot.versionOf<S>() != newSnapshot.versionOf<S>();
+      oldSnapshot.stateVersion<S>() != newSnapshot.stateVersion<S>();
 
   @override
   bool operator ==(Object other) => other is _StateAspect<S>;

@@ -1,5 +1,5 @@
 import 'package:any/any.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fixtures.dart';
@@ -15,7 +15,7 @@ void main() {
 
       await tester.pumpWidget(
         scopeApp(
-          states: (_) => [const CounterState(0), const LabelState()],
+          init: (_) => [const CounterState(0), const LabelState()],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
@@ -45,13 +45,13 @@ void main() {
       expect(counterBuilds.value, 1);
       expect(labelBuilds.value, 1);
 
-      await context.call(const IncrementCounter());
+      await context.dispatch(const IncrementCounter());
       await tester.pumpAndSettle();
       expect(find.text('counter:1'), findsOneWidget);
       expect(counterBuilds.value, 2);
       expect(labelBuilds.value, 1);
 
-      await context.call(const ChangeLabel('next'));
+      await context.dispatch(const ChangeLabel('next'));
       await tester.pumpAndSettle();
       expect(find.text('label:next'), findsOneWidget);
       expect(counterBuilds.value, 2);
@@ -66,7 +66,7 @@ void main() {
 
       await tester.pumpWidget(
         scopeApp(
-          states: (_) => [const CounterState(0), const LabelState('keep')],
+          init: (_) => [const CounterState(0), const LabelState('keep')],
           child: Builder(
             builder: (buildContext) {
               context = buildContext;
@@ -85,12 +85,12 @@ void main() {
       expect(builderCalls, 1);
 
       // Counter changes, but this selector only watches LabelState.
-      await context.call(const IncrementCounter());
+      await context.dispatch(const IncrementCounter());
       await tester.pumpAndSettle();
       expect(builderCalls, 1);
 
       // Label version bumps with an equal selected value.
-      await context.call(const ChangeLabel('keep'));
+      await context.dispatch(const ChangeLabel('keep'));
       await tester.pumpAndSettle();
       expect(builderCalls, 1);
       expect(find.text('label:keep'), findsOneWidget);

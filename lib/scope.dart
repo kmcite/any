@@ -1,11 +1,13 @@
 part of 'any.dart';
 
+enum _DispatchChannel { ui, bootstrap, subscription }
+
 class _Scope extends ChangeNotifier {
   _Scope({
-    required StatesBuilder states,
+    required InitBuilder init,
     Iterable<RepositoryBinding> repositories = const [],
   }) : _repositories = _indexBindings(repositories) {
-    _states.addAll(_indexStates(states(_InitRef(this))));
+    _states.addAll(_indexStates(init(_Init(this))));
     _stateVersions = {for (final type in _states.keys) type: 0};
     final stateTypes = _states.keys.toList(growable: false);
     _log(
@@ -13,7 +15,7 @@ class _Scope extends ChangeNotifier {
         'Scope #${identityHashCode(this)}',
         '├── Repositories (${_repositories.length})',
         ..._repositoryTreeEntries(_repositories, '│   '),
-        '└── States (${stateTypes.length})',
+        '└── Model (${stateTypes.length})',
         ..._treeEntries(stateTypes, '    '),
       ].join('\n'),
     );
@@ -34,7 +36,7 @@ class _Scope extends ChangeNotifier {
     version: _version,
   );
 
-  S getState<S>() {
+  S read<S>() {
     final state = _states[S];
     if (state == null) {
       throw StateError('No state registered for type $S.');
@@ -50,22 +52,27 @@ class _Scope extends ChangeNotifier {
     return binding.instance as R;
   }
 
-  Future<void> call(Command command) async {
-    final ref = _Ref(this);
-    final label = command.runtimeType;
+  Future<void> dispatch(
+    Msg msg, {
+    _DispatchChannel channel = _DispatchChannel.ui,
+    String? channelDetail,
+  }) async {
+    final f = _ModelRef(this);
+    final label = msg.logLabel;
+    final via = _dispatchChannelLabel(channel, channelDetail);
     try {
-      await command.call(ref);
+      await msg.update(f);
 
       _log(
-        '$label '
+        '[$via] $label '
         '(v: $_version, '
-        'affected: [${ref.changedAspects.join(', ')}])',
+        'affected: [${f.changedAspects.join(', ')}])',
       );
     } catch (error, stackTrace) {
       _log(
-        'Command failed: $label '
+        '[$via] Msg failed: $label '
         '(v: $_version, '
-        'affected: [${ref.changedAspects.join(', ')}])',
+        'affected: [${f.changedAspects.join(', ')}])',
         error: error,
         stackTrace: stackTrace,
       );
@@ -91,8 +98,8 @@ class _Scope extends ChangeNotifier {
     return true;
   }
 
-  bool updateState<S>(Updater<S> updater) {
-    return _commit<S>(updater(getState<S>()));
+  bool update<S>(Updater<S> updater) {
+    return _commit<S>(updater(read<S>()));
   }
 
   void _scheduleNotification() {
@@ -133,7 +140,7 @@ class _ScopeSnapshot {
     return state as S;
   }
 
-  int versionOf<S>() {
+  int stateVersion<S>() {
     final stateVersion = stateVersions[S];
     if (stateVersion == null) {
       throw StateError('No state registered for type $S.');
@@ -142,30 +149,30 @@ class _ScopeSnapshot {
   }
 }
 
-class _InitRef implements InitRef {
-  const _InitRef(this._scope);
+class _Init implements Init {
+  const _Init(this._scope);
 
   final _Scope _scope;
 
   @override
-  R get<R>() => _scope.getRepository<R>();
+  R getRepository<R>() => _scope.getRepository<R>();
 }
 
-class _Ref implements Ref {
-  _Ref(this._scope);
+class _ModelRef implements ModelRef {
+  _ModelRef(this._scope);
 
   final _Scope _scope;
   final Set<Type> changedAspects = {};
 
   @override
-  S of<S>() => _scope.getState<S>();
+  S read<S>() => _scope.read<S>();
 
   @override
-  R get<R>() => _scope.getRepository<R>();
+  R getRepository<R>() => _scope.getRepository<R>();
 
   @override
-  void call<S>(Updater<S> updater) {
-    if (_scope.updateState<S>(updater)) {
+  void update<S>(Updater<S> updater) {
+    if (_scope.update<S>(updater)) {
       changedAspects.add(S);
     }
   }

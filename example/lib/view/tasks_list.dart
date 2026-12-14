@@ -1,17 +1,16 @@
 import 'package:any/any.dart';
-import 'package:example/commands/put_task.dart';
-import 'package:example/states/application_state.dart';
-import 'package:flutter/material.dart';
-
-import '../commands/delete_task.dart';
-import '../commands/task_input_update.dart';
+import 'package:example/model/application_state.dart';
+import 'package:example/msg/on_delete_task.dart';
+import 'package:example/msg/on_put_task.dart';
+import 'package:example/msg/on_task_input.dart';
+import 'package:material_ui/material_ui.dart';
 
 class TasksList extends StatelessWidget {
   const TasksList({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final applicationState = context.of<ApplicationState>();
+    final applicationState = context.watch<ApplicationState>();
     final tasks = applicationState.tasks;
     final colors = Theme.of(context).colorScheme;
 
@@ -115,9 +114,7 @@ class TasksList extends StatelessWidget {
                     key: ValueKey('task-title-${tasks.length}'),
                     initialValue: applicationState.title,
                     onChanged: (value) {
-                      context.call(
-                        TaskInputUpdate(title: value),
-                      );
+                      context.send(OnTaskInput(title: value));
                     },
                     textInputAction: TextInputAction.next,
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -138,14 +135,12 @@ class TasksList extends StatelessWidget {
                     key: ValueKey('task-description-${tasks.length}'),
                     initialValue: applicationState.description,
                     onChanged: (value) {
-                      context.call(
-                        TaskInputUpdate(description: value),
-                      );
+                      context.send(OnTaskInput(description: value));
                     },
                     minLines: 1,
                     maxLines: 2,
                     textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => context.call(const PutTask()),
+                    onFieldSubmitted: (_) => context.send(const OnPutTask()),
                     decoration: InputDecoration(
                       labelText: 'Description (optional)',
                       hintText: 'Add a few helpful details',
@@ -162,7 +157,7 @@ class TasksList extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: applicationState.title.trim().isEmpty
                         ? null
-                        : () => context.call(const PutTask()),
+                        : () => context.send(const OnPutTask()),
                     icon: const Icon(Icons.add_rounded),
                     label: const Text('Add task'),
                   ),
@@ -275,7 +270,7 @@ class TasksList extends StatelessWidget {
                                 color: Theme.of(context).colorScheme.error,
                               ),
                               onPressed: () =>
-                                  context.call(DeleteTask(task)),
+                                  context.send(OnDeleteTask(task)),
                             ),
                           ),
                         );
