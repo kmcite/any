@@ -1,8 +1,8 @@
 import 'package:any/any.dart';
 import 'package:example/model/application_state.dart';
 import 'package:example/model/theme_preference.dart';
-import 'package:example/msg/on_theme_tick.dart';
 import 'package:example/repositories/tasks.dart';
+import 'package:example/repositories/theme.dart';
 import 'package:example/view/tasks_app.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,8 +11,9 @@ void main() {
     AnyScope(
       repositories: [
         Binding(TasksRepository()),
+        Binding(ThemeRepository()),
       ],
-      init: (Init f) => [
+      init: (f) => [
         ThemeMode.system,
         ThemePreference(),
         f.getRepository<TasksRepository>().increment(0),
@@ -24,11 +25,9 @@ void main() {
           debugLabel: 'seed counter',
         ),
       ],
-      subscriptions: (Init f) => [
-        Subscription.msgs(
-          () => themeTickStream(),
-          debugLabel: 'theme.tick',
-        ),
+      subscriptions: (f) => [
+        f.getRepository<ThemeRepository>().modeTicks,
+        f.getRepository<TasksRepository>().tasksStream(),
       ],
       child: const TasksApp(),
     ),

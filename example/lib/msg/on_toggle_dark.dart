@@ -5,7 +5,7 @@ class OnToggleDark extends Msg {
   const OnToggleDark();
 
   @override
-  void update(ModelRef f) {
+  void update(f) {
     f.update<ThemePreference>(
       (theme) => theme..dark = !theme.dark,
     );

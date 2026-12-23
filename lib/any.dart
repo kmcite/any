@@ -1,6 +1,6 @@
 /// Elm-shaped state for Flutter: **init** model in [AnyScope], change it only via
 /// [Msg.update] on [ModelRef], observe with [AnyScopeBuildContext.watch], and
-/// wire outside streams with [Subscription] + [AnyScope.subscriptions].
+/// wire outside streams with [AnyScope.subscriptions].
 library;
 
 import 'dart:async'
@@ -17,5 +17,4 @@ part 'any_scope.dart';
 part 'selector.dart';
 part 'context.dart';
 part 'logging.dart';
-part 'effect.dart';
 part 'subscription.dart';

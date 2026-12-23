@@ -40,17 +40,32 @@ class _AnyScopeState extends State<AnyScope> {
       );
     }
     final initRef = _Init(_scope);
-    final sources = widget.subscriptions(initRef);
-    if (sources.isNotEmpty) {
-      _log(_subscriptionTreeEntries(sources).join('\n'));
+    final streams = widget.subscriptions(initRef);
+    if (streams.isNotEmpty) {
+      _log('Subscriptions (${streams.length})');
     }
-    for (final source in sources) {
+    for (final stream in streams) {
       _streamSubscriptions.add(
-        source.bind(
-          (msg) => _scope.dispatch(
-            msg,
-            channel: _DispatchChannel.subscription,
-            channelDetail: source.debugLabel,
+        stream.listen(
+          (state) {
+            try {
+              _scope.updateState(state);
+              _log(
+                '[subscription] ${state.runtimeType} '
+                '(v: ${_scope._version})',
+              );
+            } catch (error, stackTrace) {
+              _log(
+                'subscription update failed: ${state.runtimeType}',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }
+          },
+          onError: (Object error, StackTrace stackTrace) => _log(
+            'subscription stream error',
+            error: error,
+            stackTrace: stackTrace,
           ),
         ),
       );

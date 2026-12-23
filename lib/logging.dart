@@ -27,19 +27,8 @@ List<String> _treeEntries(List<Type> types, String indent) => [
     '$indent${index == types.length - 1 ? '└──' : '├──'} ${types[index]}',
 ];
 
-String _dispatchChannelLabel(_DispatchChannel channel, String? detail) =>
+String _dispatchChannelLabel(_DispatchChannel channel) =>
     switch (channel) {
       _DispatchChannel.ui => 'ui',
       _DispatchChannel.bootstrap => 'bootstrap',
-      _DispatchChannel.subscription =>
-        detail != null ? 'subscription:$detail' : 'subscription',
     };
-
-List<String> _subscriptionTreeEntries(List<Subscription> subscriptions) {
-  return [
-    'Subscriptions (${subscriptions.length})',
-    for (var index = 0; index < subscriptions.length; index++)
-      '${index == subscriptions.length - 1 ? '└──' : '├──'} '
-          '${subscriptions[index].debugLabel}',
-  ];
-}

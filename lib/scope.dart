@@ -1,6 +1,6 @@
 part of 'any.dart';
 
-enum _DispatchChannel { ui, bootstrap, subscription }
+enum _DispatchChannel { ui, bootstrap }
 
 class _Scope extends ChangeNotifier {
   _Scope({
@@ -55,11 +55,10 @@ class _Scope extends ChangeNotifier {
   Future<void> dispatch(
     Msg msg, {
     _DispatchChannel channel = _DispatchChannel.ui,
-    String? channelDetail,
   }) async {
     final f = _ModelRef(this);
     final label = msg.logLabel;
-    final via = _dispatchChannelLabel(channel, channelDetail);
+    final via = _dispatchChannelLabel(channel);
     try {
       await msg.update(f);
 
@@ -100,6 +99,22 @@ class _Scope extends ChangeNotifier {
 
   bool update<S>(Updater<S> updater) {
     return _commit<S>(updater(read<S>()));
+  }
+
+  /// Commits a stream-emitted [state] as the new value of the slice keyed by
+  /// its `runtimeType` (used by [AnyScope.subscriptions]).
+  void updateState(Object state) {
+    final type = state.runtimeType;
+    if (!_states.containsKey(type)) {
+      throw StateError('No state registered for type $type.');
+    }
+    if (!identical(_states[type], state)) {
+      _states[type] = state;
+    }
+    _stateVersions[type] = _stateVersions[type]! + 1;
+    _version += 1;
+    _snapshotCache = null;
+    _scheduleNotification();
   }
 
   void _scheduleNotification() {

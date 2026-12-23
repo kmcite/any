@@ -7,6 +7,22 @@ and this project loosely follows [Semantic Versioning](https://semver.org/spec/v
 
 ## [Unreleased]
 
+### Removed
+
+- **`AnyRunOnce` / `AnyMsgEffect`** — mount-time commands use
+  `AnyScope.bootstrap` or a `StatefulWidget` listener instead.
+- **`Subscription`** class, **`StreamProvider`**, and per-subscription
+  **`debugLabel`**.
+
+### Changed (**breaking**)
+
+- **`AnyScope.subscriptions`** now returns **`List<Stream<S>>`** — each stream
+  emits **state-slice objects** derived from repositories (`f.getRepository`).
+  Every event commits the emitted object as the new value of the slice keyed by
+  its `runtimeType`; no `Msg` is dispatched. Mismatched types and stream errors
+  are logged to `any.scope`, never committed.
+- Subscription commits log as `[subscription] <Type> (v: N)`.
+
 ### Changed (Elm-shaped API — **breaking**)
 
 - **`Command` → `Msg`**; **`void call(Ref f)` → `void update(ModelRef f)`**.

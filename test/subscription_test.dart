@@ -12,28 +12,18 @@ class TickRepository {
   final Stream<int> ticks;
 }
 
-class _OnAdd extends Msg {
-  const _OnAdd(this.by);
-  final int by;
-
-  @override
-  void update(ModelRef f) {
-    f.update<CounterState>((s) => s.copyWith(value: s.value + by));
-  }
-}
-
 void main() {
-  group('Subscription', () {
-    testWidgets('maps stream events to dispatched commands', (tester) async {
-      final controller = StreamController<int>();
+  group('subscriptions', () {
+    testWidgets('commits stream values into matching state slices', (
+      tester,
+    ) async {
+      final controller = StreamController<CounterState>();
       addTearDown(controller.close);
 
       await tester.pumpWidget(
         scopeApp(
           init: (_) => [const CounterState(0)],
-          subscriptions: (_) => [
-            Subscription.listen(() => controller.stream, (n) => _OnAdd(n)),
-          ],
+          subscriptions: (_) => [controller.stream],
           child: Builder(
             builder: (context) =>
                 Text('counter:${context.watch<CounterState>().value}'),
@@ -42,35 +32,10 @@ void main() {
       );
 
       expect(find.text('counter:0'), findsOneWidget);
-      controller.add(3);
+      controller.add(const CounterState(3));
       await tester.pump();
       await tester.pump();
       expect(find.text('counter:3'), findsOneWidget);
-    });
-
-    testWidgets('Subscription.msgs passes through command stream', (
-      tester,
-    ) async {
-      final controller = StreamController<Msg>();
-      addTearDown(controller.close);
-
-      await tester.pumpWidget(
-        scopeApp(
-          init: (_) => [const CounterState(5)],
-          subscriptions: (_) => [
-            Subscription.msgs(() => controller.stream),
-          ],
-          child: Builder(
-            builder: (context) =>
-                Text('counter:${context.watch<CounterState>().value}'),
-          ),
-        ),
-      );
-
-      controller.add(const _OnAdd(2));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('counter:7'), findsOneWidget);
     });
 
     testWidgets('subscriptions builder can use Init repos', (tester) async {
@@ -82,9 +47,8 @@ void main() {
           repositories: [Binding(TickRepository(controller.stream))],
           init: (_) => [const CounterState(0)],
           subscriptions: (f) => [
-            Subscription.listen(
-              () => f.getRepository<TickRepository>().ticks,
-              (n) => _OnAdd(n),
+            f.getRepository<TickRepository>().ticks.map(
+              (n) => CounterState(n),
             ),
           ],
           child: Builder(
@@ -100,43 +64,15 @@ void main() {
       expect(find.text('counter:10'), findsOneWidget);
     });
 
-    testWidgets('stream provider runs when scope binds, not when list is built', (
-      tester,
-    ) async {
-      final controller = StreamController<int>();
-      addTearDown(controller.close);
-      var providerCalls = 0;
-
-      await tester.pumpWidget(
-        scopeApp(
-          init: (_) => [const CounterState(0)],
-          subscriptions: (_) => [
-            Subscription.listen(
-              () {
-                providerCalls++;
-                return controller.stream;
-              },
-              (n) => _OnAdd(n),
-            ),
-          ],
-          child: const SizedBox(),
-        ),
-      );
-
-      expect(providerCalls, 1);
-    });
-
     testWidgets('cancels listeners when AnyScope disposes', (tester) async {
-      final controller = StreamController<int>();
+      final controller = StreamController<CounterState>();
       addTearDown(controller.close);
       var builds = 0;
 
       await tester.pumpWidget(
         scopeApp(
           init: (_) => [const CounterState(0)],
-          subscriptions: (_) => [
-            Subscription.listen(() => controller.stream, (n) => _OnAdd(n)),
-          ],
+          subscriptions: (_) => [controller.stream],
           child: Builder(
             builder: (context) {
               builds++;
@@ -148,10 +84,54 @@ void main() {
       expect(builds, 1);
 
       await tester.pumpWidget(const SizedBox());
-      controller.add(9);
+      controller.add(const CounterState(9));
       await tester.pump();
       await tester.pump();
       expect(builds, 1);
+    });
+
+    testWidgets('events of unregistered types are logged, not committed', (
+      tester,
+    ) async {
+      final controller = StreamController<Object>();
+      addTearDown(controller.close);
+
+      await tester.pumpWidget(
+        scopeApp(
+          init: (_) => [const CounterState(5)],
+          subscriptions: (_) => [controller.stream],
+          child: Builder(
+            builder: (context) =>
+                Text('counter:${context.watch<CounterState>().value}'),
+          ),
+        ),
+      );
+
+      controller.add(const LabelState('nope'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('counter:5'), findsOneWidget);
+    });
+
+    testWidgets('stream errors are logged, not committed', (tester) async {
+      final controller = StreamController<CounterState>();
+      addTearDown(controller.close);
+
+      await tester.pumpWidget(
+        scopeApp(
+          init: (_) => [const CounterState(5)],
+          subscriptions: (_) => [controller.stream],
+          child: Builder(
+            builder: (context) =>
+                Text('counter:${context.watch<CounterState>().value}'),
+          ),
+        ),
+      );
+
+      controller.addError(StateError('boom'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('counter:5'), findsOneWidget);
     });
   });
 }

@@ -20,7 +20,7 @@ Runnable tasks demo (`flutter run` from this directory).
 |-----|--------|
 | `OnToggleDark` | `f.update<ThemePreference>` (in-place) |
 | `OnCount` | `f.update<int>` via `TasksRepository` |
-| `OnThemeTick` | Subscription: cycles `ThemeMode` |
+| `ThemeRepository.modeTicks` | Subscription: `Stream<ThemeMode>` cycles theme |
 | `OnPutTask` / `OnDeleteTask` / `OnTaskInput` | Task list CRUD |
 
 ## Run
@@ -30,4 +30,4 @@ flutter pub get
 flutter run
 ```
 
-Debug: DevTools filter **`any.scope`** for init tree, subscription labels, `[subscription:…]` dispatches.
+Debug: DevTools filter **`any.scope`** for init tree, subscription count, `[subscription]` commits.

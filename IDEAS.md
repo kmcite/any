@@ -18,7 +18,7 @@ capabilities**, **UI and streams send `Msg`**, **only `ModelRef.update` writes t
 | **Msg** | `class OnX extends Msg` + payload fields |
 | **update** | `void update(ModelRef f)` → `f.update<S>` only |
 | **view** | `context.watch` / `AnySelector` |
-| **subscriptions** | `Subscription.listen` / `.msgs` on `AnyScope` |
+| **subscriptions** | `List<Stream<S>>` on `AnyScope` — event *is* the new slice |
 | **Capabilities** | `Binding` → `f.getRepository<R>()` |
 
 ### Program shape
@@ -28,20 +28,24 @@ AnyScope
 ├── repositories: [ Binding(R), Binding.lazy(…) ]
 ├── init: (Init f) => [ … ]           # model at t=0
 ├── bootstrap: [ Msg, … ]            # one-shot msgs at creation
-├── subscriptions: (f) => [ … ]      # Stream → Msg
+├── subscriptions: (f) => [ Stream<S>, … ]  # event commits slice S
 └── child → view
 ```
 
 ```
 outside event → OnSomething(payload) → dispatch/send
     → Msg.update(ModelRef f) → f.update<S> → watch rebuilds
+
+subscription stream ──► Stream<S> event ──► commit slice S ──► watch rebuilds
 ```
 
 ### Invariants
 
 1. Truth only in **init**-registered model objects.
-2. Mutations only in **`Msg.update`**.
-3. Drivers (UI, streams, lifecycle widgets) only **`send`/`dispatch`** — never `f.update` in listeners.
+2. Mutations only in **`Msg.update`** (`f.update`) or via **subscription streams**
+   that emit whole state-slice objects.
+3. Drivers carry no logic: UI **`send`/`dispatch`** msgs; subscription streams
+   emit ready-made state values — never `f.update` in listeners.
 4. **`Init`** seeds model; it does not subscribe or update.
 
 ### Open questions

@@ -24,7 +24,7 @@ the example.
 | **Msg** | **`Msg`** (+ fields = payload) | Created at call sites |
 | **update** | **`void update(ModelRef f)`** only; commits via **`f.update<S>`** | `_Scope.dispatch` → never widgets |
 | **view** | `StatelessWidget` (etc.) + **`context.watch`** / **`read`** | Flutter build; no `f.update` |
-| **subscriptions** | **`Subscription.listen` / `.msgs`** on `AnyScope` | Scope `initState` → `dispatch` |
+| **subscriptions** | **`List<Stream<S>>`** on `AnyScope` — each event *is* the new state slice | Scope `initState` → commit |
 
 ```
                     ┌─────────────────────────────────────┐
@@ -36,14 +36,14 @@ the example.
         │                             │                             │
         ▼                             ▼                             ▼
    subscriptions                  dispatch                     view (UI)
-   (streams, timers,              (Msg)                    watch / read
-    platform, …)                      │
+   (Stream<S> → commit            (Msg)                    watch / read
+    state slice)                      │
         │                             ▼
         │                      Msg.update(ModelRef f)
         │                             │
-        └─────────── dispatch ────────┤
+        └────── commit slice ─────────┤
                                       ▼
-                               f.update<S>(…)  ← only update path
+                               f.update<S>(…)  ← command update path
                                       │
                                       ▼
                                watch<S>() rebuilds
@@ -51,9 +51,11 @@ the example.
 
 **Invariants**
 
-1. **State changes only inside `Msg.update`** through **`f.update`**.
+1. **State changes only inside `Msg.update`** through **`f.update`**, or via
+   **subscription streams** that emit whole state-slice objects.
 2. **UI never mutates scope state** — it **`dispatch`**es commands (or pure layout from `watch`).
-3. **Subscriptions never call `f.update`** — they **`dispatch`** a command that encapsulates the update.
+3. **Subscriptions carry no logic** — a stream emits the *next value* of a state
+   slice; anything needing decisions belongs in a **`Msg`**.
 4. **`Init`** (`init: (f) =>`) seeds the model; it does not subscribe or update.
 
 ## Sources of truth vs drivers (your model)
@@ -64,7 +66,7 @@ Three roles — keep them separate:
 |------|------------|------------|
 | **Source of truth** | What the app *is right now* for UI and logic | **State objects** in `AnyScope.init` (one per `runtimeType`) |
 | **Capabilities** | How you talk to the outside world | **`Binding` / `Binding.lazy`** → repositories (`f.getRepository<R>()`) |
-| **Drivers of change** | What *pushes* the truth forward over time | **Streams** (and user input) → **`dispatch(Msg)`** → **`f.update`** |
+| **Drivers of change** | What *pushes* the truth forward over time | **Streams of state slices** (subscriptions) and user input → **`dispatch(Msg)`** → **`f.update`** |
 
 ```
   ┌─────────────── Binding ───────────────┐
@@ -74,20 +76,22 @@ Three roles — keep them separate:
          Init f ──┼──► init: (f) => [State objects]  ← SOURCE OF TRUTH (t=0)
                      │         read from repos to seed
                      │
-         Stream<T> ──┼──► listen ──► dispatch(On…) ──► ModelRef f.update  ← DRIVERS (t>0)
-                     │                                    │
-                     │                                    ▼
-         UI watch ───┘                            same State objects
+         Stream<S> ──┼──► listen ──► commit slice ──► same State objects  ← DRIVERS (t>0)
+                     │                  (subscriptions)        │
+         UI input ───┘                                    ▼
+                                    dispatch(On…) ──► ModelRef f.update
 ```
 
 **Bootstrap (init):** `init: (f) => …` uses **`Init`** only — `f.getRepository<R>()` to
 read persisted config, session snapshot, or counters, then **return initial state instances**.
 Repositories help **construct** the first model; they are not the model.
 
-**Runtime:** Repositories **expose streams** (or APIs) that **drive** updates: each event becomes
-a **`Msg`**, and only **`f.update`** mutates the state objects already in scope. After an
-update, those objects (or replacements via `copyWith`) remain the **only** source of truth —
-the stream is history, not state.
+**Runtime:** Repositories **expose streams of state slices** that mirror external
+truth into the model: each emitted object *replaces* the slice keyed by its
+`runtimeType`. Events that need logic (merge, validate, call APIs) still become
+**`Msg`**s via UI dispatch or `bootstrap`. After an update, those objects (or
+replacements via `copyWith`) remain the **only** source of truth — the stream is
+history, not state.
 
 **UI:** `context.watch<S>()` reads the truth; it does not listen to repository streams directly.
 View stays a function of **scope state**, not of raw I/O.
@@ -109,8 +113,8 @@ AnyScope
 └── child
       ├─ watch UI:     context.watch<S>() | AnySelector
       ├─ handlers:     context.read<S>() + context.dispatch(Msg)
-      ├─ subscriptions: listeners → dispatch (see below)
-      └─ lifecycle:    AnyRunOnce | AnyMsgEffect
+      ├─ subscriptions: Stream<S> → commit slice
+      └─ lifecycle:    AnyScope.bootstrap
 ```
 
 **Flow**
@@ -223,113 +227,77 @@ Duplicate **state** or **repository** types → `ArgumentError` at startup.
 
 ## Subscriptions
 
-Elm **`subscriptions`** → a list of streams that produce **messages**. In **any**:
+Elm **`subscriptions`** → streams that push the model forward. In **any**,
+`AnyScope.subscriptions` is a builder returning **`List<Stream<S>>`** — each
+stream emits **whole state-slice objects**, and every event commits the emitted
+object as the new value of the slice keyed by its `runtimeType`:
 
 ```dart
 subscriptions: (f) => [
-  Subscription.listen(
-    () => f.getRepository<TimerRepo>().ticks,
-    (t) => OnTick(t),
-    debugLabel: 'timer',
-  ),
-  Subscription.msgs(() => f.getRepository<Bus>().commands),
+  f.getRepository<ThemeRepo>().modeTicks,        // Stream<ThemeMode>
+  f.getRepository<SocketRepo>().frames           // Stream<InboxState>
+      .map((frames) => InboxState(frames)),
 ],
 ```
 
-Streams are **[StreamProvider]** thunks (`() => stream`): the scope calls them when
-listeners attach, so repos and single-subscription sources are ready.
+The `f` ref is an **`Init`** — repositories only (`f.getRepository<R>()`).
+Streams are derived from repositories; the scope listens for its lifetime,
+commits each value, notifies `watch`ers, and cancels all listeners on dispose.
 
-Each event → **`dispatch(Msg)`** → **`f.update`**. Scope cancels listeners on dispose.
+**Matching rule:** the emitted object's `runtimeType` must equal a type
+registered in `init` (e.g. emit `ThemeMode`, not a wrapper). Mismatches and
+stream errors are logged to `any.scope`, never committed — shape the stream so
+its element type *is* the state slice.
+
+### Subscriptions vs Msgs
+
+| Use a subscription stream when | Use a `Msg` when |
+|-------------------------------|------------------|
+| External truth arrives ready-made (socket frame → state, sensor → value) | The event needs logic: read other slices, call repos, validate |
+| You want zero-allocation mirroring (`Stream<S>` passes straight through) | Payload must be transformed before it becomes state |
+
+A stream can still map: `repo.raw.map((e) => MyState(e))` — the *output* must be
+the state slice, but mapping inside the stream is fine.
 
 ### What subscriptions are / are not
 
 | Subscriptions **are** | Subscriptions **are not** |
 |------------------------|----------------------------|
-| Producers of **`Msg` instances** | Another way to call **`f.update`** |
+| Producers of **state values** | Another way to run update logic |
 | Long-lived listeners (stream, timer, platform) | Part of **`view`** / `build` |
-| Usually tied to scope or route lifetime | A reason to **`context.read`** state in the listener to decide updates* |
+| Usually tied to scope lifetime | A reason to read state inside the stream — map in the repo or use a `Msg` |
 
-\*If the handler needs current state, **`f.read`** inside the **command**, not in the listener.
+**Design choices**
 
-### Three legitimate homes (pick by lifetime)
+**Emit immutable snapshots.** Each event should be a complete new slice value
+(`copyWith`, constructor) — the scope replaces, never merges.
 
-| Kind | Lifetime | How | Example |
-|------|----------|-----|---------|
-| **Scope** | Whole app | **`AnyScope.subscriptions`** | WebSocket, connectivity, timers |
-| **Route / feature** | Screen open | `AnyRunOnce` / `AnyMsgEffect` + listener child | `LoadDetail(id)`, poll while visible |
-| **Widget bridge** | Explicit | `StatefulWidget` with `listen` → `dispatch`, `cancel` in `dispose` | `ClockSubscription(ticks: …)` |
+**Debounce / coalesce in the repository, not in `watch`.** Bursty sources →
+repo buffers and emits one state object per flush.
 
-`bootstrap` runs commands **once at model creation** — good for **start** (`ConnectWs`), not for
-the whole listen loop unless the repository owns the loop internally.
+**Errors:** a failing subscription *stream* is logged by the scope — map
+failures to an error state object (`ConnectionState.failed(e)`) inside the
+stream if the UI needs them.
 
-`AnyRunOnce` / `AnyMsgEffect` fire **commands**, not raw streams — use them to **dispatch
-`StartListening` / `StopListening`** or to load data when a route opens.
-
-### Pipeline (always the same)
-
-```
-outside event (e)
-    → OnSomething(e)   // Msg = Command, payload on constructor
-    → context.dispatch(OnSomething(e))   // or _Scope.dispatch without context
-    → void update(ModelRef f) { f.read…; f.getRepository…; f.update… }
-    → context.watch rebuilds
-```
-
-Name commands like Elm messages: **`OnTick`**, **`OnSocketClosed`**, **`OnUserSignedIn`** —
-one semantic event, one command type.
-
-### Commands from three sources (same update path)
-
-| Source | Typical API |
-|--------|-------------|
-| User / UI | `onPressed: () => context.dispatch(const Save())` |
-| One-shot lifecycle | `AnyRunOnce(command: const LoadHome())` |
-| Scope stream | `Subscription.listen(() => stream, (e) => OnEvent(e))` in `subscriptions:` |
-| Manual bridge | `stream.listen((e) => context.dispatch(OnEvent(e)))` |
-
-All three converge on **`_Scope.dispatch`** → **`f.update`**.
-
-### Design choices
-
-**Payload on the command, not hidden in closure.** Subscriptions should construct
-`OnWsMessage(frame)` so commands stay const-friendly, testable, and logged by type.
-
-**Debounce / coalesce in the command or repo, not in `watch`.** Bursty streams →
-`OnBatchReceived(List<…>)` or repo buffers then dispatches one command.
-
-**Errors:** failed `dispatch` rethrows; listener should `try/catch` or repo maps
-failures to **`OnConnectionFailed(error)`** and update error state in **`f.update`**.
-
-**Testing:** push events with a `StreamController`, `dispatch` expected commands, assert
+**Testing:** push state objects with a `StreamController`, assert
 `context.watch` output — no real socket required.
 
 See [IDEAS.md](../IDEAS.md) for the unified architecture.
 
-## Startup and mount dispatch
+## Startup dispatch
 
 | API | When | `BuildContext`? |
 |-----|------|-----------------|
 | `AnyScope(bootstrap: […])` | Scope `initState` | No |
-| `AnyRunOnce(msg: …)` | First frame after mount | Yes |
-| `AnyMsgEffect(msg: …)` | Mount + when `Msg` changes | Yes |
+| `context.send(msg)` / `context.dispatch(msg)` | Any user/lifecycle callback | Yes |
 
 ```dart
 AnyScope(
   bootstrap: [Msg.function((f) => f.update<Session>((s) => s.hydrated))],
   init: (f) => [Session.empty()],
-  child: AnyRunOnce(
-    command: const LoadHomeData(),
-    child: const HomePage(),
-  ),
+  child: const HomePage(),
 );
 ```
-
-Effect widgets only call `context.dispatch`; they do not subscribe unless their
-`child` uses `watch` in `build`.
-
-**`AnyMsgEffect`** compares commands with **`!=`**. Use class commands with
-constructor fields for route args; avoid passing a new `Msg.function` closure
-on every parent rebuild.
 
 ## App organization
 
@@ -368,17 +336,17 @@ effects. Helpers: `test/support/fixtures.dart`, `scopeApp(…)`.
 
 ## Debugging
 
-Debug mode: log name **`any.scope`** — scope tree on startup, registered
-**subscriptions** (with `debugLabel`), then each dispatch:
+Debug mode: log name **`any.scope`** — scope tree on startup, subscription
+count, then each commit:
 
 ```
 [ui] IncrementCounter (v: 2, affected: [CounterState])
-[subscription:ws.frames] OnFrame (v: 3, affected: [InboxState])
+[subscription] InboxState (v: 3)
 [bootstrap] HydrateSession (v: 1, affected: [SessionState])
 ```
 
-Set subscription labels: `Subscription.listen(() => stream, map, debugLabel: 'ws.frames')`.
-No state or repository values are logged.
+Type mismatches and stream errors surface as `subscription update failed` /
+`subscription stream error` entries. No state or repository values are logged.
 
 ## Migrating from 2.0.0 and earlier
 

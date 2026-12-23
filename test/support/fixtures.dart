@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:any/any.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,7 +157,7 @@ Future<void> tapKey(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-List<Subscription> _noSubscriptions(Init f) => const [];
+List<Stream<Object>> _noSubscriptions(Init f) => const [];
 
 Widget scopeApp({
   required InitBuilder init,

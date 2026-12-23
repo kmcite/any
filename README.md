@@ -1,8 +1,8 @@
 # any
 
 Elm-shaped state for Flutter: **init** model in [AnyScope], change it only in
-**[Msg.update]**, render with **`watch`**, wire outside streams with
-**[Subscription]**.
+**[Msg.update]**, render with **`watch`**, mirror outside streams via
+**`subscriptions`** (`List<Stream<S>>` — each event is the new state slice).
 
 | | |
 |---|---|
@@ -18,7 +18,7 @@ Elm-shaped state for Flutter: **init** model in [AnyScope], change it only in
 | **Msg** | `class OnX extends Msg { void update(ModelRef f) … }` |
 | **update** | Only inside **`Msg.update`** via **`f.update<S>`** |
 | **view** | Widgets — `context.watch` / `AnySelector` |
-| **subscriptions** | `subscriptions: (f) => [Subscription.listen(…)]` |
+| **subscriptions** | `subscriptions: (f) => [repo.stream]` — `Stream<S>` commits slice `S` |
 
 ## Installation
 
@@ -107,9 +107,7 @@ context.send(
 | API | When |
 |-----|------|
 | `AnyScope(bootstrap: […])` | One-shot msgs at scope creation |
-| `AnyScope.subscriptions: (f) => […]` | Streams → **Msg** for scope lifetime |
-| `AnyRunOnce(msg: …)` | Once after first frame |
-| `AnyMsgEffect(msg: …)` | On mount and when **Msg** instance changes |
+| `AnyScope.subscriptions: (f) => […]` | `Stream<S>` state slices for scope lifetime |
 
 ## `AnyScope`
 
@@ -119,11 +117,7 @@ AnyScope(
   repositories: [Binding(ApiClient()), Binding.lazy(() => Db.open())],
   bootstrap: [const OnRestoreSession()],
   subscriptions: (f) => [
-    Subscription.listen(
-      () => f.getRepository<ApiClient>().events,
-      (e) => OnApiEvent(e),
-      debugLabel: 'api',
-    ),
+    f.getRepository<ApiClient>().state, // Stream<SessionModel>
   ],
   child: const App(),
 );
@@ -134,17 +128,15 @@ AnyScope(
 | File | Role |
 |------|------|
 | `lib/msg.dart` | `Msg`, `ModelRef`, `Init`, `InitBuilder`, `MsgFn` |
-| `lib/subscription.dart` | `Subscription`, `StreamProvider` |
+| `lib/subscription.dart` | `SubscriptionsBuilder` (`List<Stream<Msg>>`) |
 | `lib/any_scope.dart` | `AnyScope` |
 | `lib/context.dart` | `watch` / `send` / `dispatch` |
-| `lib/effect.dart` | `AnyRunOnce`, `AnyMsgEffect` |
 
 ## Public API
 
 `AnyScope`, `Init`, `InitBuilder`, `ModelRef`, `Msg`, `Msg.function`, `MsgFn`,
-`Subscription`, `SubscriptionsBuilder`, `StreamProvider`, `Updater`,
-`AnyRunOnce`, `AnyMsgEffect`, `AnySelector`, `AnyScopeBuildContext`, `Binding`,
-`RepositoryBinding`.
+`SubscriptionsBuilder`, `Updater`,
+`AnySelector`, `AnyScopeBuildContext`, `Binding`, `RepositoryBinding`.
 
 ## Changelog
 

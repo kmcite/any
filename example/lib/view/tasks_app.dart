@@ -1,4 +1,5 @@
 import 'package:any/any.dart';
+import 'package:example/model/theme_preference.dart';
 import 'package:example/msg/on_count.dart';
 import 'package:example/msg/on_toggle_dark.dart';
 import 'package:example/view/custom_bar.dart';
@@ -20,7 +21,9 @@ class TasksApp extends StatelessWidget {
         appBar: CustomBar(
           title: 'My Tasks',
           subtitle: 'Plan your day',
-          firstIcon: Icons.brightness_4_rounded,
+          firstIcon: context.watch<ThemePreference>().dark
+              ? Icons.light_mode
+              : Icons.dark_mode,
           onFirstCalled: () => context.send(const OnToggleDark()),
           secondIcon: Icons.bolt_rounded,
           hasUnreadNotifications: false,

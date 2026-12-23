@@ -20,4 +20,6 @@ class TasksRepository {
   }
 
   int increment(int count) => count + 1;
+
+  Stream<List<Task>> tasksStream() => tasksController.stream;
 }
